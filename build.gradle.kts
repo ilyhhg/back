@@ -1,3 +1,6 @@
+import org.gradle.kotlin.dsl.developmentOnly
+import sun.jvmstat.monitor.MonitoredVmUtil.mainClass
+
 plugins {
     kotlin("jvm") version "2.2.21"
     kotlin("plugin.spring") version "2.2.21"
@@ -21,6 +24,9 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
+
+
+
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     maxParallelForks = 1

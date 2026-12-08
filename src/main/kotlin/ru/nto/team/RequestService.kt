@@ -57,15 +57,18 @@ class RequestService (private  val staffRepository: StaffRepository,
     }
     @Transactional
     fun details(code: String, id: Long): RequestDetailsDto{
-            val request= passRequestRepository.findById(id).orElse(null
-            )
-            if( request==null )
-                throw ApiException(404, "Request not found")
-            if(code.length !=4 || !code.all {it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9'})
-                throw ApiException(400,"Invalid code format")
-            val staff= staffRepository.findByCode(code)
-            if(staff==null)
-                throw ApiException(401,"Unauthorized")
+        if (code.length != 4 || !code.all {
+                it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9'
+            }) {
+            throw ApiException(400, "Invalid code format")
+        }
+        val staff = staffRepository.findByCode(code)
+            ?: throw ApiException(401, "Unauthorized")
+        val request = passRequestRepository.findById(id).orElse(null)
+
+        if (request == null || request.host.id != staff.id) {
+            throw ApiException(404, "Request not found")
+        }
 
 
             return RequestDetailsDto(
@@ -83,6 +86,7 @@ class RequestService (private  val staffRepository: StaffRepository,
 
             )
     }
+    @Transactional
     fun create(code: String, body: CreateRequestBody): RequestDetailsDto {
         if (code.length != 4 || !code.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }) {
             throw ApiException(400, "Invalid code format")
@@ -98,7 +102,9 @@ class RequestService (private  val staffRepository: StaffRepository,
         val validToText = body.validTo?.trim()
 
         val errors = mutableMapOf<String, String>()
-        val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+        val formatter = java.time.format.DateTimeFormatter
+            .ofPattern("uuuu-MM-dd'T'HH:mm:ss")
+            .withResolverStyle(java.time.format.ResolverStyle.STRICT)
 
         if (fullName.isNullOrEmpty() || fullName.length !in 5..150) {
             errors["fullName"] = "Invalid fullName"
@@ -162,7 +168,7 @@ class RequestService (private  val staffRepository: StaffRepository,
             throw ApiException(409, "Duplicate request")
         }
 
-        val nowSec = java.time.LocalDateTime.now(clock).withNano(0)
+        val nowSec = now.withNano(0)
         val orgValue = if (organization.isNullOrEmpty()) null else organization
 
         val request = PassRequest(

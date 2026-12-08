@@ -12,11 +12,9 @@ class StaffService(private val staffRepository: StaffRepository) {
             throw ApiException(400, "Invalid code format")
         }
         if(search==null){
-            println("Nothing")
-           return  throw ApiException(401, "Unauthorized")
+            return throw ApiException(401, "Unauthorized")
         }
         else{
-            println(search.fullName)
             return ProfileDto(name = search.fullName)
         }
     }

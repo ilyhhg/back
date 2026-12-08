@@ -22,4 +22,5 @@ class Staff(
     var id: Long = 0 ,
     @Column(length = 4, nullable = false, unique = true)
     var code: String = "",
+    @Column(name = "full_name", nullable = false, length = 150)
     var fullName: String = "")

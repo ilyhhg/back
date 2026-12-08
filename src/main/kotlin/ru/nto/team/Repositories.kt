@@ -1,9 +1,11 @@
 package ru.nto.team
 
 import jakarta.persistence.Table
+import jakarta.transaction.Status
 import org.apache.coyote.ActionCode
 import org.springframework.data.jpa.domain.AbstractPersistable_.id
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.stereotype.Repository
 import org.springframework.stereotype.Service
 
 // TODO: extend JpaRepository only after the corresponding JPA model is connected.
@@ -17,4 +19,12 @@ class Search(private  val staffRepository: StaffRepository){
         return staffRepository.findById(id).orElse(null)
     }
 }
-interface PassRequestRepository : JpaRepository<PassRequest, Long>
+interface PassRequestRepository : JpaRepository<PassRequest, Long>{
+    fun findByHost(host: Staff):List<PassRequest>
+    fun findByHostAndStatus(
+        host: Staff,
+        status: RequestStatus
+    ): List<PassRequest>
+}
+
+

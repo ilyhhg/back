@@ -31,7 +31,7 @@ class RequestService (private  val staffRepository: StaffRepository,
             try{
                 RequestStatus.valueOf(status)
             }
-            catch (e: IllegalArgumentException){
+            catch (_: IllegalArgumentException){
                 throw ApiException(400, "Invalid status")
             }
         }
@@ -128,7 +128,7 @@ class RequestService (private  val staffRepository: StaffRepository,
             try {
                 validFrom = java.time.LocalDateTime.parse(validFromText, formatter)
             }
-            catch (a: Exception) {
+            catch (_: Exception) {
                 errors["validFrom"] = "Invalid format"
             }
         }
@@ -139,7 +139,7 @@ class RequestService (private  val staffRepository: StaffRepository,
             try {
                 validTo = java.time.LocalDateTime.parse(validToText, formatter)
             }
-            catch (a: Exception) {
+            catch (_: Exception) {
                 errors["validTo"] = "Invalid format"
             }
         }
@@ -214,7 +214,7 @@ class RequestService (private  val staffRepository: StaffRepository,
 
             throw ApiException(404, "Request not found")
         if(request.status!= RequestStatus.PENDING){
-            throw ApiException(400, "Invalid status transition")
+            throw ApiException(409, "Invalid status transition")
         }
 
         request.status= RequestStatus.CANCELLED
@@ -266,7 +266,7 @@ class RequestService (private  val staffRepository: StaffRepository,
         }
 
         if(request.status!= RequestStatus.PENDING){
-            throw ApiException(400, "Invalid status transition")
+            throw ApiException(409, "Invalid status transition")
 
         }
 

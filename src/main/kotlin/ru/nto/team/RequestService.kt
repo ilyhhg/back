@@ -100,7 +100,6 @@ class RequestService (private  val staffRepository: StaffRepository,
         val purpose = body.purpose?.trim()
         val validFromText = body.validFrom?.trim()
         val validToText = body.validTo?.trim()
-
         val errors = mutableMapOf<String, String>()
         val formatter = java.time.format.DateTimeFormatter
             .ofPattern("uuuu-MM-dd'T'HH:mm:ss")
@@ -109,11 +108,12 @@ class RequestService (private  val staffRepository: StaffRepository,
         if (fullName.isNullOrEmpty() || fullName.length !in 5..150) {
             errors["fullName"] = "Invalid fullName"
         }
-        if (phone.isNullOrEmpty() || !phone.matches(Regex("""\+7\d{10}"""))) {
-            errors["phone"] = "Invalid phone"
+        if (phone.isNullOrEmpty() || !phone.matches(
+                Regex("""\+7[0-9]{10}"""))) {
+            errors["phone"] ="Invalid phone"
         }
         if (organization != null && organization.length > 150) {
-            errors["organization"] = "Invalid organization"
+            errors["organization"]= "Invalid organization"
         }
         if (purpose.isNullOrEmpty() || purpose.length !in 5..200) {
             errors["purpose"] = "Invalid purpose"
@@ -121,22 +121,25 @@ class RequestService (private  val staffRepository: StaffRepository,
 
         var validFrom: java.time.LocalDateTime? = null
         var validTo: java.time.LocalDateTime? = null
-
         if (validFromText.isNullOrEmpty()) {
             errors["validFrom"] = "Required"
-        } else {
+        }
+        else {
             try {
                 validFrom = java.time.LocalDateTime.parse(validFromText, formatter)
-            } catch (_: Exception) {
+            }
+            catch (a: Exception) {
                 errors["validFrom"] = "Invalid format"
             }
         }
         if (validToText.isNullOrEmpty()) {
             errors["validTo"] = "Required"
-        } else {
+        }
+        else{
             try {
                 validTo = java.time.LocalDateTime.parse(validToText, formatter)
-            } catch (_: Exception) {
+            }
+            catch (a: Exception) {
                 errors["validTo"] = "Invalid format"
             }
         }
@@ -161,16 +164,13 @@ class RequestService (private  val staffRepository: StaffRepository,
         val existing = passRequestRepository.findByHost(staff)
         val hasDuplicate = existing.any {
             (it.status == RequestStatus.PENDING || it.status == RequestStatus.APPROVED) &&
-                    it.phone == phone &&
-                    validFrom!!.isBefore(it.validTo) && it.validFrom.isBefore(validTo!!)
+                    it.phone == phone && validFrom!!.isBefore(it.validTo) && it.validFrom.isBefore(validTo!!)
         }
         if (hasDuplicate) {
             throw ApiException(409, "Duplicate request")
         }
-
         val nowSec = now.withNano(0)
         val orgValue = if (organization.isNullOrEmpty()) null else organization
-
         val request = PassRequest(
             host = staff,
             fullName = fullName!!,
@@ -185,7 +185,6 @@ class RequestService (private  val staffRepository: StaffRepository,
             updatedAt = nowSec
         )
         val saved = passRequestRepository.save(request)
-
         return RequestDetailsDto(
             id = saved.id,
             fullName = saved.fullName,
@@ -215,7 +214,7 @@ class RequestService (private  val staffRepository: StaffRepository,
 
             throw ApiException(404, "Request not found")
         if(request.status!= RequestStatus.PENDING){
-            throw ApiException(409, "Invalid status transition")
+            throw ApiException(400, "Invalid status transition")
         }
 
         request.status= RequestStatus.CANCELLED
@@ -236,41 +235,55 @@ class RequestService (private  val staffRepository: StaffRepository,
             updatedAt = request.updatedAt
         )
     }
+    @Transactional
     fun decide(id: Long, body: DecisionBody): RequestDetailsDto {
-        val statusText = body.status?.trim()
-        val commentText = body.comment?.trim()
-        if (statusText.isNullOrEmpty()) {
-            throw ApiException(400, "Invalid request body")
-        }
+        val request= passRequestRepository.findById(id).orElse(null)
+            ?: throw ApiException(404, "Request not found")
 
-        val newStatus = try {
-            RequestStatus.valueOf(statusText)
-        } catch (e: IllegalArgumentException) {
-            throw ApiException(400, "Invalid request body")
-        }
-
-        if (newStatus != RequestStatus.APPROVED && newStatus != RequestStatus.REJECTED) {
-            throw ApiException(400, "Invalid request body")
-        }
-        if (newStatus == RequestStatus.REJECTED) {
-            if (commentText.isNullOrEmpty() || commentText.length > 500) {
-                throw ApiException(400, "Invalid request body")
+        val statusText= body.status?.trim()
+        val commentText= body.comment?.trim()
+        val errors= mutableMapOf<String, String>()
+        val newStatus= when(statusText){
+            "APPROVED"-> RequestStatus.APPROVED
+            "REJECTED"-> RequestStatus.REJECTED
+            else ->{
+                errors["status"]= "Invalid status"
+                null
             }
         }
 
-        val request = passRequestRepository.findById(id).orElse(null)
-        if (request == null) {
-            throw ApiException(404, "Request not found")
+
+        if(newStatus== RequestStatus.REJECTED){
+            if(commentText.isNullOrEmpty() || commentText.length>500){
+                errors["comment"] ="Invalid comment"
+
+            }
+
         }
 
-        if (request.status != RequestStatus.PENDING) {
-            throw ApiException(409, "Invalid status transition")
+        if(errors.isNotEmpty()){
+            throw ApiException(400, errors = errors)
         }
 
-        request.status = newStatus
-        request.comment = if (newStatus == RequestStatus.REJECTED) commentText else null
-        request.updatedAt = java.time.LocalDateTime.now(clock).withNano(0)
+        if(request.status!= RequestStatus.PENDING){
+            throw ApiException(400, "Invalid status transition")
+
+        }
+
+        request.status=newStatus!!
+        request.comment=if(newStatus== RequestStatus.REJECTED){
+            commentText
+        }
+        else{
+            null
+        }
+
+        request.updatedAt= java.time.LocalDateTime
+            .now(clock)
+            .withNano(0)
+
         passRequestRepository.save(request)
+
 
         return RequestDetailsDto(
             id = request.id,
